@@ -1,0 +1,8 @@
+target/
+*.exe
+*.pdb
+data/
+certs/
+.env
+*.mmdb
+*.log
