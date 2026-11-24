@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetPulse — Network Watcher &amp; PC Optimizer</title>
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="10" stroke="#22d3ee" stroke-width="2"/>
+            <path d="M4 12h4l2.5-5 3 10 2.5-5H20" stroke="#22d3ee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">NetPulse</span>
+          <span class="brand-tag">Local Daemon</span>
+        </div>
+      </div>
+
+      <nav class="nav-list" aria-label="Main navigation">
+        <button class="nav-item active" data-tab="network">
+          <span class="nav-dot"></span>
+          <span>Network Watcher</span>
+        </button>
+        <button class="nav-item" data-tab="processes">
+          <span class="nav-dot"></span>
+          <span>Processes &amp; RAM</span>
+        </button>
+        <button class="nav-item" data-tab="speed">
+          <span class="nav-dot"></span>
+          <span>Speed Test</span>
+        </button>
+        <button class="nav-item" data-tab="rules">
+          <span class="nav-dot"></span>
+          <span>Rules &amp; Profiles</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="daemon-status">
+          <span class="status-dot" id="ws-dot"></span>
+          <span id="ws-label">Connecting...</span>
+        </div>
+        <div class="etw-mini" id="etw-mini">ETW: Checking...</div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-area">
+      <!-- Persistent Top Bar -->
+      <header class="topbar">
+        <div class="pills-row">
+          <div class="metric-pill">
+            <span class="pill-label">RAM</span>
+            <span class="pill-value" id="pill-ram">—</span>
+          </div>
+          <div class="metric-pill">
+            <span class="pill-label">CPU</span>
+            <span class="pill-value" id="pill-cpu">—</span>
+          </div>
+          <div class="metric-pill" id="pill-gpu-wrap">
+            <span class="pill-label">GPU</span>
+            <span class="pill-value" id="pill-gpu">—</span>
+          </div>
+          <div class="metric-pill">
+            <span class="pill-label">DOWN / UP</span>
+            <span class="pill-value cyan" id="pill-throughput">0.0 / 0.0 KB/s</span>
+          </div>
+          <div class="metric-pill">
+            <span class="pill-label">CONNS</span>
+            <span class="pill-value" id="pill-conns">0</span>
+          </div>
+        </div>
+
+        <div class="cta-row">
+          <button class="btn-antilag" id="btn-antilag" type="button">
+            <span class="toggle-dot"></span>
+            <span>Anti-Lag Mode</span>
+          </button>
+          <button class="btn-boost" id="btn-boost" type="button">
+            <span>&#9889; Boost PC</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Honest Status Banners -->
+      <div class="banners" id="banners"></div>
+
+      <!-- Tab: Network Watcher -->
+      <main class="content" id="tab-network">
+        <section class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">Download Rate</div>
+            <div class="stat-value cyan" id="card-down">0.0 KB/s</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Upload Rate</div>
+            <div class="stat-value emerald" id="card-up">0.0 KB/s</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Active Apps</div>
+            <div class="stat-value" id="card-apps">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">ETW Events</div>
+            <div class="stat-value" id="card-events">0</div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h1 class="panel-title">Live App Traffic</h1>
+              <p class="panel-sub">Real-time ETW socket attribution &amp; DNS resolution. Click any app to inspect connections.</p>
+            </div>
+            <div class="controls-row">
+              <input
+                type="search"
+                id="search-input"
+                class="search-input"
+                placeholder="Filter app, domain, or IP..."
+                aria-label="Filter apps or connections"
+              />
+              <select id="proto-filter" class="select-input" aria-label="Protocol filter">
+                <option value="ALL">All Protocols</option>
+                <option value="TCP">TCP Only</option>
+                <option value="UDP">UDP Only</option>
+              </select>
+              <button class="btn-antilag" id="btn-toggle-map" type="button">World Map</button>
+            </div>
+          </div>
+
+          <div class="map-panel hidden" id="map-panel">
+            <canvas id="world-map" width="960" height="360"></canvas>
+            <div class="map-legend">
+              <span><span class="dot cyan"></span> Allowed Connection</span>
+              <span><span class="dot red"></span> Blocked Connection</span>
+              <span class="map-note" id="map-note"></span>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Application</th>
+                  <th class="num">Conns</th>
+                  <th class="hide-sm">30s Activity</th>
+                  <th class="num">Down</th>
+                  <th class="num">Up</th>
+                  <th class="num hide-sm">Total</th>
+                  <th class="num">Action</th>
+                </tr>
+              </thead>
+              <tbody id="apps-tbody">
+                <tr>
+                  <td colspan="7" class="empty-cell">Waiting for live ETW network events...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <!-- Tab: Processes & RAM -->
+      <main class="content hidden" id="tab-processes">
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h1 class="panel-title">Memory Breakdown</h1>
+              <p class="panel-sub" id="ram-summary-text">Loading physical memory breakdown...</p>
+            </div>
+            <button class="btn-boost" id="btn-purge-ram" type="button">Purge RAM</button>
+          </div>
+          <div class="rules-body">
+            <div class="ram-bar" aria-label="Memory usage bar">
+              <div class="ram-seg inuse" id="ram-seg-inuse" style="width: 0%"></div>
+              <div class="ram-seg standby" id="ram-seg-standby" style="width: 0%"></div>
+              <div class="ram-seg free" id="ram-seg-free" style="width: 100%"></div>
+            </div>
+            <div class="ram-legend">
+              <span><span class="dot cyan"></span> In Use: <strong id="ram-inuse-val">—</strong></span>
+              <span><span class="dot amber"></span> Standby: <strong id="ram-standby-val">—</strong></span>
+              <span><span class="dot emerald"></span> Free: <strong id="ram-free-val">—</strong></span>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">CPU / GPU / RAM Process Manager</h2>
+              <p class="panel-sub">Native <code>NtQuerySystemInformation</code> + PDH GPU Engine telemetry. System processes are locked.</p>
+            </div>
+            <div class="controls-row">
+              <input type="search" id="proc-search" class="search-input" placeholder="Filter process..." />
+              <select id="proc-sort" class="select-input">
+                <option value="ram">Sort: RAM</option>
+                <option value="cpu">Sort: CPU %</option>
+                <option value="gpu">Sort: GPU %</option>
+                <option value="name">Sort: Process</option>
+                <option value="pid">Sort: PID</option>
+                <option value="safety">Sort: Safety</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="proc-table">
+              <thead>
+                <tr>
+                  <th class="sortable" data-sort="name">Process <span class="sort-ind"></span></th>
+                  <th class="num sortable" data-sort="pid">PID <span class="sort-ind"></span></th>
+                  <th class="num sortable" data-sort="cpu">CPU % <span class="sort-ind"></span></th>
+                  <th class="num sortable" data-sort="gpu">GPU % <span class="sort-ind"></span></th>
+                  <th class="num sortable active-sort" data-sort="ram">RAM <span class="sort-ind">&#9660;</span></th>
+                  <th class="sortable" data-sort="safety">Safety <span class="sort-ind"></span></th>
+                  <th class="num">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="proc-tbody">
+                <tr><td colspan="7" class="empty-cell">Loading processes...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <!-- Tab: Speed Test -->
+      <main class="content hidden" id="tab-speed">
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h1 class="panel-title">Pure-Rust Cloudflare Speed Test</h1>
+              <p class="panel-sub">Measures idle ping, jitter, progressive download/upload, and loaded bufferbloat latency.</p>
+            </div>
+            <button class="btn-boost" id="btn-run-speedtest" type="button">Run Speed Test</button>
+          </div>
+          <div class="rules-body">
+            <div class="speed-grid">
+              <div class="stat-card">
+                <div class="stat-label">Download</div>
+                <div class="stat-value cyan" id="st-down">— Mbps</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Upload</div>
+                <div class="stat-value emerald" id="st-up">— Mbps</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Idle Ping / Jitter</div>
+                <div class="stat-value" id="st-idle">— ms</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Loaded Ping (Bufferbloat)</div>
+                <div class="stat-value amber" id="st-loaded">— ms</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Speed Test History</h2>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th class="num">Download</th>
+                  <th class="num">Upload</th>
+                  <th class="num">Idle Ping</th>
+                  <th class="num">Jitter</th>
+                  <th class="num">Loaded Down / Up</th>
+                </tr>
+              </thead>
+              <tbody id="speed-history-tbody">
+                <tr><td colspan="6" class="empty-cell">No speed tests recorded yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <!-- Tab: Rules & Profiles -->
+      <main class="content hidden" id="tab-rules">
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h1 class="panel-title">Persistent WFP Firewall Rules</h1>
+              <p class="panel-sub">Saved to <code>%APPDATA%\NetPulse\config.json</code> and enforced across all 4 Windows Filtering Platform ALE layers.</p>
+            </div>
+            <button class="btn-boost" id="btn-save-rules" type="button">Save &amp; Sync WFP</button>
+          </div>
+          <div class="rules-body">
+            <form class="rule-form" id="rule-form">
+              <input type="text" id="rule-name" class="search-input" placeholder="Rule name (e.g. Block Telemetry)" required />
+              <select id="rule-action" class="select-input">
+                <option value="block">Block</option>
+                <option value="allow">Allow</option>
+              </select>
+              <input type="text" id="rule-app" class="search-input" placeholder="App path (optional, e.g. C:\...\app.exe)" />
+              <input type="text" id="rule-ip" class="search-input" placeholder="Remote IP (optional)" />
+              <input type="number" id="rule-port" class="search-input port-input" placeholder="Port" min="1" max="65535" />
+              <button class="btn-antilag" type="submit">+ Add Rule</button>
+            </form>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Rule</th>
+                    <th>Action</th>
+                    <th>App Path</th>
+                    <th>Remote IP</th>
+                    <th>Port</th>
+                    <th class="num">Controls</th>
+                  </tr>
+                </thead>
+                <tbody id="rules-tbody">
+                  <tr><td colspan="6" class="empty-cell">No persistent rules configured.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section class="rules-grid">
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Protected Apps (Anti-Lag Whitelist)</h2>
+                <p class="panel-sub">Never auto-cut or blocked by Anti-Lag Mode or Boost PC.</p>
+              </div>
+            </div>
+            <div class="rules-body">
+              <div class="tag-add-row">
+                <input type="text" id="protected-input" class="search-input" placeholder="e.g. obs64.exe" />
+                <button class="btn-antilag" id="btn-add-protected" type="button">Add</button>
+              </div>
+              <div class="tag-list" id="protected-list"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Bloatware Kill List (Boost PC)</h2>
+                <p class="panel-sub">Terminated when clicking Boost PC or pressing Ctrl+Shift+B. System processes are always locked.</p>
+              </div>
+            </div>
+            <div class="rules-body">
+              <div class="tag-add-row">
+                <input type="text" id="bloat-input" class="search-input" placeholder="e.g. EpicGamesLauncher.exe" />
+                <button class="btn-antilag" id="btn-add-bloat" type="button">Add</button>
+              </div>
+              <div class="tag-list" id="bloat-list"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Anti-Lag Threshold</h2>
+                <p class="panel-sub">Flag &amp; cut background apps exceeding this rate (KB/s).</p>
+              </div>
+            </div>
+            <div class="rules-body">
+              <div class="tag-add-row">
+                <input type="number" id="threshold-input" class="search-input" min="10" step="10" value="300" />
+                <span class="unit-label">KB/s</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <span>NetPulse &copy; 2026</span>
+        <span>Your network data never leaves this PC.</span>
+      </footer>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
